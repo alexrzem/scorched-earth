@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Scorched Earth</title>
+  <meta name="theme-color" content="#050518">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #050518; }
+    body {
+      display: flex;
+      flex-direction: column;
+      font-family: 'Courier New', monospace;
+      color: #fff;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ── Canvas ─────────────────────────────────────── */
+    #gameCanvas {
+      display: block;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      touch-action: none;
+    }
+
+    /* ── Control Panel ──────────────────────────────── */
+    #controls {
+      background: #080f1e;
+      border-top: 2px solid #152340;
+      padding: 5px 10px;
+      padding-bottom: max(5px, env(safe-area-inset-bottom));
+      flex-shrink: 0;
+    }
+
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+
+    .player-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 88px;
+    }
+    .player-info.p2 { align-items: flex-end; }
+
+    .p-name { font-size: 11px; font-weight: bold; }
+
+    .hp-wrap {
+      width: 88px;
+      height: 9px;
+      background: #1a1a1a;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid #2a2a2a;
+    }
+    .hp-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.35s ease;
+    }
+    .hp-text { font-size: 10px; color: #666; }
+
+    .turn-info {
+      text-align: center;
+      line-height: 1.3;
+    }
+    #turnText {
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    #windText { font-size: 11px; color: #778899; }
+
+    /* ── Sliders ─────────────────────────────────────── */
+    .ctrl-bottom {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sl-wrap { flex: 1; }
+
+    .sl-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #667788;
+      margin-bottom: 1px;
+    }
+    .sl-val { color: #eee; font-weight: bold; font-size: 11px; }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 44px;
+      background: transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      height: 5px;
+      background: #152340;
+      border-radius: 3px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff7b8a, #c62040);
+      margin-top: -15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6), 0 0 0 2px rgba(233,69,96,0.3);
+    }
+    input[type=range]::-moz-range-track {
+      height: 5px;
+      background: #152340;
+      border-radius: 3px;
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff7b8a, #c62040);
+      border: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    }
+    #powerSlider::-webkit-slider-thumb {
+      background: radial-gradient(circle at 35% 35%, #7eeee8, #2aa09a);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6), 0 0 0 2px rgba(78,205,196,0.3);
+    }
+    #powerSlider::-moz-range-thumb {
+      background: radial-gradient(circle at 35% 35%, #7eeee8, #2aa09a);
+    }
+
+    /* ── Fire Button ─────────────────────────────────── */
+    #fireBtn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #ff8090, #bf2040);
+      border: 3px solid rgba(255,255,255,0.25);
+      color: #fff;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 4px 18px rgba(200,30,60,0.55), inset 0 1px 0 rgba(255,255,255,0.2);
+      touch-action: manipulation;
+      transition: transform 0.08s, box-shadow 0.08s;
+      font-family: inherit;
+    }
+    #fireBtn:active:not(:disabled) {
+      transform: scale(0.91);
+      box-shadow: 0 1px 8px rgba(200,30,60,0.4);
+    }
+    #fireBtn:disabled {
+      background: #1a1f2e;
+      border-color: #252a3a;
+      box-shadow: none;
+      color: #3a3f50;
+      cursor: default;
+    }
+
+    /* ── Overlays ─────────────────────────────────────── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+    }
+
+    #menuOverlay { background: #050518; }
+
+    .menu-logo {
+      font-size: clamp(22px, 6vw, 42px);
+      color: #e94560;
+      letter-spacing: 3px;
+      text-shadow: 0 0 40px rgba(233,69,96,0.7);
+      margin-bottom: 4px;
+      text-align: center;
+    }
+    .menu-sub {
+      font-size: clamp(10px, 2.5vw, 14px);
+      color: #3a5570;
+      letter-spacing: 2px;
+      margin-bottom: 36px;
+      text-align: center;
+    }
+
+    .mbtn {
+      display: block;
+      padding: 14px 0;
+      margin: 6px;
+      width: clamp(200px, 50vw, 280px);
+      background: transparent;
+      border: 1.5px solid #1f3a5f;
+      border-radius: 6px;
+      color: #99aabb;
+      font-size: clamp(13px, 3vw, 16px);
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: all 0.12s;
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+    .mbtn:hover, .mbtn:active { background: #e94560; border-color: #e94560; color: #fff; }
+
+    #goOverlay { background: rgba(0,0,0,0.87); }
+    #goTitle {
+      font-size: clamp(26px, 7vw, 46px);
+      margin-bottom: 8px;
+      text-shadow: 0 0 30px currentColor;
+    }
+    #goSub { color: #556677; font-size: 13px; margin-bottom: 30px; }
+    .gobtn {
+      padding: 12px 34px;
+      margin: 5px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      color: #fff;
+      font-size: 15px;
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      background: transparent;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- ── Menu ─────────────────────────────────────────── -->
+<div id="menuOverlay" class="overlay">
+  <div class="menu-logo">⚡ SCORCHED EARTH ⚡</div>
+  <div class="menu-sub">TURN-BASED ARTILLERY WARFARE</div>
+  <button class="mbtn" onclick="startGame('pvp')">👥 &nbsp;2 Players — Hot Seat</button>
+  <button class="mbtn" onclick="startGame('pvc')">🤖 &nbsp;Player vs CPU</button>
+</div>
+
+<!-- ── Game Over ─────────────────────────────────────── -->
+<div id="goOverlay" class="overlay hidden">
+  <div id="goTitle">Player 1 Wins!</div>
+  <div id="goSub">The battlefield is yours.</div>
+  <button class="gobtn" id="goPlayAgain" onclick="restartGame()" style="border-color:#e94560;color:#e94560">Play Again</button>
+  <button class="gobtn" onclick="toMenu()" style="border-color:#2a3a4a;color:#667788">Menu</button>
+</div>
+
+<!-- ── Canvas ────────────────────────────────────────── -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- ── Controls ──────────────────────────────────────── -->
+<div id="controls">
+  <div class="ctrl-top">
+    <div class="player-info p1">
+      <div class="p-name" id="p1name" style="color:#e94560">Player 1</div>
+      <div class="hp-wrap"><div class="hp-fill" id="hp1fill" style="background:#e94560;width:100%"></div></div>
+      <div class="hp-text" id="hp1txt">100 HP</div>
+    </div>
+    <div class="turn-info">
+      <div id="turnText" style="color:#e94560">PLAYER 1'S TURN</div>
+      <div id="windText">Wind: — 0.0 mph</div>
+    </div>
+    <div class="player-info p2">
+      <div class="p-name" id="p2name" style="color:#4ecdc4">Player 2</div>
+      <div class="hp-wrap"><div class="hp-fill" id="hp2fill" style="background:#4ecdc4;width:100%"></div></div>
+      <div class="hp-text" id="hp2txt">100 HP</div>
+    </div>
+  </div>
+  <div class="ctrl-bottom">
+    <div class="sl-wrap">
+      <div class="sl-head"><span>Angle</span><span class="sl-val" id="angleVal">45°</span></div>
+      <input type="range" id="angleSlider" min="0" max="180" value="45">
+    </div>
+    <div class="sl-wrap">
+      <div class="sl-head"><span>Power</span><span class="sl-val" id="powerVal">50%</span></div>
+      <input type="range" id="powerSlider" min="1" max="100" value="50">
+    </div>
+    <button id="fireBtn">FIRE!</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ── Canvas API polyfill ────────────────────────────────
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    const R = Math.min(+r || 0, w / 2, h / 2);
+    this.moveTo(x + R, y);
+    this.arcTo(x + w, y,     x + w, y + h, R);
+    this.arcTo(x + w, y + h, x,     y + h, R);
+    this.arcTo(x,     y + h, x,     y,     R);
+    this.arcTo(x,     y,     x + w, y,     R);
+    this.closePath();
+  };
+}
+
+// ── Constants ─────────────────────────────────────────
+const GRAVITY      = 0.18;
+const TANK_W       = 28;
+const TANK_H       = 13;
+const BARREL_LEN   = 21;
+const EXPL_R       = 50;
+const MAX_HP       = 100;
+const TRAIL_LEN    = 28;
+const MAX_AGE      = 1400;  // frames before projectile auto-expires
+
+// ── State ─────────────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+
+let gameMode      = 'pvp';
+let terrain       = [];
+let tanks         = [];
+let projectile    = null;
+let particles     = [];
+let shockwaves    = [];
+let currentPlayer = 0;
+let wind          = 0;
+let gameActive    = false;
+let processing    = false;   // true while explosion is resolving
+let loopId        = null;
+let starField     = null;
+
+// ── Audio ─────────────────────────────────────────────
+let audioCtx = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+}
+
+function playSound(type) {
+  if (!audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    if (type === 'shoot') {
+      const osc  = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(70, now + 0.18);
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
+    } else if (type === 'boom') {
+      const sr   = audioCtx.sampleRate;
+      const dur  = 0.65;
+      const buf  = audioCtx.createBuffer(1, sr * dur, sr);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++)
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.5);
+      const src    = audioCtx.createBufferSource();
+      const gain   = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 350;
+      src.buffer = buf;
+      src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+      gain.gain.setValueAtTime(1.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.start(now);
+    } else if (type === 'miss') {
+      const osc  = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.setValueAtTime(380, now);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.35);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.start(now); osc.stop(now + 0.35);
+    }
+  } catch (_) {}
+}
+
+// ── Resize ────────────────────────────────────────────
+function resizeCanvas() {
+  // Use visualViewport on iOS Safari for accurate dimensions
+  const vw = (window.visualViewport ? window.visualViewport.width  : window.innerWidth)  || window.innerWidth;
+  const vh = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || window.innerHeight;
+  const ctrl  = document.getElementById('controls');
+  const ctrlH = ctrl.getBoundingClientRect().height || 110;
+  canvas.width  = vw;
+  canvas.height = Math.max(150, vh - ctrlH);
+  starField     = null; // regenerate on next draw
+}
+
+function onResize() {
+  if (!gameActive) return;
+  resizeCanvas();
+  generateTerrain();
+  placeTanks();
+}
+window.addEventListener('resize', onResize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+
+// ── Terrain ───────────────────────────────────────────
+function generateTerrain() {
+  const W = canvas.width;
+  const H = canvas.height;
+  terrain   = new Float32Array(W);
+  const p0  = Math.random() * Math.PI * 2;
+  const p1  = Math.random() * Math.PI * 2;
+  const p2  = Math.random() * Math.PI * 2;
+  const p3  = Math.random() * Math.PI * 2;
+  for (let x = 0; x < W; x++) {
+    const t = x / W;
+    let y = H * 0.55;
+    y += Math.sin(t * Math.PI * 2.3 + p0) * H * 0.16;
+    y += Math.sin(t * Math.PI * 4.7 + p1) * H * 0.08;
+    y += Math.sin(t * Math.PI * 9.1 + p2) * H * 0.04;
+    y += Math.sin(t * Math.PI * 17  + p3) * H * 0.02;
+    terrain[x] = Math.max(H * 0.18, Math.min(H * 0.88, y));
+  }
+}
+
+function terrainAt(x) {
+  const xi = Math.max(0, Math.min(terrain.length - 1, x | 0));
+  return terrain[xi];
+}
+
+function digCrater(cx, cy, r) {
+  const H  = canvas.height;
+  const x0 = Math.max(0, (cx - r) | 0);
+  const x1 = Math.min(terrain.length - 1, (cx + r + 1) | 0);
+  for (let x = x0; x <= x1; x++) {
+    const dx    = x - cx;
+    const depth = Math.sqrt(Math.max(0, r * r - dx * dx));
+    if (depth > 0)
+      terrain[x] = Math.min(H - 3, Math.max(terrain[x], cy + depth * 0.85));
+  }
+}
+
+// ── Draw Background ───────────────────────────────────
+function ensureStars() {
+  if (starField && starField.length) return;
+  starField = [];
+  const W = canvas.width, H = canvas.height;
+  for (let i = 0; i < 130; i++)
+    starField.push({ x: Math.random() * W, y: Math.random() * H * 0.72,
+                     r: Math.random() * 1.1 + 0.3, a: Math.random() * 0.5 + 0.25 });
+}
+
+function drawBackground() {
+  const W = canvas.width, H = canvas.height;
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0,   '#030312');
+  sky.addColorStop(0.6, '#08102a');
+  sky.addColorStop(1,   '#152040');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  ensureStars();
+  for (const s of starField) {
+    ctx.fillStyle = `rgba(255,255,255,${s.a})`;
+    ctx.fillRect(s.x, s.y, s.r, s.r);
+  }
+
+  // Moon crescent
+  const mx = W * 0.84, my = H * 0.14;
+  ctx.save();
+  ctx.shadowColor = 'rgba(180,210,255,0.4)';
+  ctx.shadowBlur  = 28;
+  ctx.fillStyle   = '#ccddf0';
+  ctx.beginPath(); ctx.arc(mx, my, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#08102a';
+  ctx.beginPath(); ctx.arc(mx + 8, my - 4, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawTerrain() {
+  const W = canvas.width, H = canvas.height;
+  const grd = ctx.createLinearGradient(0, H * 0.25, 0, H);
+  grd.addColorStop(0,   '#3d6b50');
+  grd.addColorStop(0.4, '#2d5040');
+  grd.addColorStop(1,   '#192c22');
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  ctx.lineTo(0, terrain[0]);
+  for (let x = 1; x < W; x++) ctx.lineTo(x, terrain[x]);
+  ctx.lineTo(W - 1, H);
+  ctx.closePath();
+  ctx.fillStyle = grd;
+  ctx.fill();
+
+  // Surface shimmer
+  ctx.beginPath();
+  ctx.moveTo(0, terrain[0]);
+  for (let x = 1; x < W; x++) ctx.lineTo(x, terrain[x]);
+  ctx.strokeStyle = 'rgba(90,185,110,0.35)';
+  ctx.lineWidth   = 1.5;
+  ctx.stroke();
+}
+
+// ── Draw Tank ─────────────────────────────────────────
+function drawTank(tank, idx) {
+  const tx    = tank.x;
+  const ty    = terrainAt(tx);
+  const alive = tank.hp > 0;
+  const isActive = idx === currentPlayer && !projectile && !processing;
+
+  if (!alive) {
+    // wreckage
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.fillStyle = '#3a3a3a';
+    for (let i = 0; i < 6; i++)
+      ctx.fillRect(-TANK_W / 2 + i * 5 - 1, -7 + (i % 2) * 5, 7, 4);
+    ctx.fillStyle = '#555';
+    ctx.beginPath(); ctx.arc(0, -TANK_H - 2, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(tx, ty);
+
+  if (isActive) {
+    ctx.shadowColor = tank.color;
+    ctx.shadowBlur  = 20;
+  }
+
+  // Treads
+  ctx.fillStyle = '#252525';
+  ctx.beginPath();
+  ctx.roundRect(-TANK_W / 2 - 3, -7, TANK_W + 6, 8, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth   = 1;
+  for (let i = -TANK_W / 2; i <= TANK_W / 2; i += 5) {
+    ctx.beginPath(); ctx.moveTo(i, -7); ctx.lineTo(i, 1); ctx.stroke();
+  }
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth   = 1;
+  ctx.beginPath(); ctx.roundRect(-TANK_W / 2 - 3, -7, TANK_W + 6, 8, 3); ctx.stroke();
+
+  // Body
+  ctx.fillStyle = tank.color;
+  ctx.beginPath();
+  ctx.roundRect(-TANK_W / 2, -TANK_H - 1, TANK_W, TANK_H - 4, 3);
+  ctx.fill();
+
+  // Turret dome
+  ctx.beginPath();
+  ctx.ellipse(0, -TANK_H - 1, TANK_W * 0.32, TANK_H * 0.48, 0, Math.PI, 0);
+  ctx.fill();
+
+  // Highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(-3, -TANK_H, TANK_W * 0.18, TANK_H * 0.28, -0.25, Math.PI, 0);
+  ctx.fill();
+
+  // Barrel
+  ctx.shadowBlur = isActive ? 10 : 0;
+  const rad = tank.angle * Math.PI / 180;
+  ctx.strokeStyle = tank.color;
+  ctx.lineWidth   = 5;
+  ctx.lineCap     = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -TANK_H - 1);
+  ctx.lineTo(Math.cos(rad) * BARREL_LEN, -TANK_H - 1 - Math.sin(rad) * BARREL_LEN);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // HP bar
+  const bw   = 44;
+  const bh   = 7;
+  const bx   = tx - bw / 2;
+  const by   = ty - TANK_H - 18;
+  const frac = tank.hp / tank.maxHp;
+  ctx.fillStyle = '#0d0d0d';
+  ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+  ctx.fillStyle = frac > 0.5 ? '#44bb55' : frac > 0.25 ? '#ee9933' : '#dd3333';
+  ctx.fillRect(bx, by, bw * frac, bh);
+  ctx.strokeStyle = '#2a2a2a';
+  ctx.lineWidth   = 1;
+  ctx.strokeRect(bx, by, bw, bh);
+}
+
+// ── Draw Projectile ───────────────────────────────────
+function drawProjectile() {
+  if (!projectile) return;
+  const tr = projectile.trail;
+  for (let i = 0; i < tr.length; i++) {
+    const a = (i / tr.length) * 0.65;
+    const r = 1.2 + (i / tr.length) * 2.2;
+    ctx.beginPath();
+    ctx.arc(tr[i].x, tr[i].y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,185,30,${a})`;
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(projectile.x, projectile.y, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle   = '#ffee44';
+  ctx.shadowColor = '#ffaa00';
+  ctx.shadowBlur  = 12;
+  ctx.fill();
+  ctx.shadowBlur  = 0;
+}
+
+// ── Trajectory Preview ────────────────────────────────
+function drawPreview() {
+  if (projectile || processing) return;
+  const tank = tanks[currentPlayer];
+  if (!tank || tank.hp <= 0) return;
+  if (gameMode === 'pvc' && currentPlayer === 1) return; // hide for AI
+
+  const rad = tank.angle * Math.PI / 180;
+  const spd = tank.power * 0.17;
+  let x  = tank.x + Math.cos(rad) * BARREL_LEN;
+  let y  = terrainAt(tank.x) - TANK_H - 1 - Math.sin(rad) * BARREL_LEN;
+  let vx = Math.cos(rad) * spd;
+  let vy = -Math.sin(rad) * spd;
+
+  ctx.save();
+  for (let i = 0; i < 70; i++) {
+    vx += wind * 0.008;
+    vy += GRAVITY;
+    x  += vx; y += vy;
+    if (x < 0 || x >= canvas.width || y > canvas.height) break;
+    if (y >= terrainAt(x | 0)) break;
+    if (i % 3 === 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,120,${0.22 * (1 - i / 70)})`;
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// ── Particles ─────────────────────────────────────────
+function spawnExplosion(x, y) {
+  for (let i = 0; i < 60; i++) {
+    const ang  = Math.random() * Math.PI * 2;
+    const spd  = Math.random() * 7 + 0.8;
+    const fire = i < 35;
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - (fire ? 4.5 : 1.2),
+      life:  1,
+      decay: Math.random() * 0.04 + (fire ? 0.03 : 0.014),
+      size:  Math.random() * (fire ? 5 : 8) + 2,
+      hue:   fire ? (8 + Math.random() * 55) : (20 + Math.random() * 15),
+      sat:   fire ? 100 : 25,
+      lum:   fire ? 58 : 32,
+    });
+  }
+  shockwaves.push({ x, y, r: 4, maxR: EXPL_R * 1.9, life: 1.0 });
+}
+
+function updateDrawParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x  += p.vx; p.y += p.vy;
+    p.vy += 0.22;
+    p.vx *= 0.97;
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.hue},${p.sat}%,${p.lum}%,${p.life})`;
+    ctx.fill();
+  }
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const s = shockwaves[i];
+    s.r   += (s.maxR - s.r) * 0.16;
+    s.life -= 0.052;
+    if (s.life <= 0) { shockwaves.splice(i, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,150,40,${s.life * 0.55})`;
+    ctx.lineWidth   = 3.5 * s.life;
+    ctx.stroke();
+  }
+}
+
+// ── Physics ───────────────────────────────────────────
+function stepProjectile() {
+  if (!projectile) return;
+
+  projectile.trail.push({ x: projectile.x, y: projectile.y });
+  if (projectile.trail.length > TRAIL_LEN) projectile.trail.shift();
+
+  projectile.vx += wind * 0.008;
+  projectile.vy += GRAVITY;
+  projectile.x  += projectile.vx;
+  projectile.y  += projectile.vy;
+  projectile.age++;
+
+  // OOB / timeout
+  if (projectile.x < -20 || projectile.x > canvas.width + 20 ||
+      projectile.y > canvas.height + 20 || projectile.age > MAX_AGE) {
+    projectile = null;
+    playSound('miss');
+    schedNextTurn();
+    return;
+  }
+
+  // Terrain hit
+  if (projectile.y >= terrainAt(projectile.x | 0)) {
+    onImpact(projectile.x, projectile.y);
+    return;
+  }
+
+  // Tank hit
+  for (let i = 0; i < tanks.length; i++) {
+    if (tanks[i].hp <= 0) continue;
+    const dx = projectile.x - tanks[i].x;
+    const dy = projectile.y - (terrainAt(tanks[i].x) - TANK_H * 0.5);
+    if (Math.sqrt(dx * dx + dy * dy) < TANK_W * 0.9) {
+      onImpact(projectile.x, projectile.y);
+      return;
+    }
+  }
+}
+
+function onImpact(x, y) {
+  projectile = null;
+  processing = true;
+  spawnExplosion(x, y);
+  digCrater(x, y, EXPL_R);
+  playSound('boom');
+
+  for (const tank of tanks) {
+    if (tank.hp <= 0) continue;
+    const tx   = tank.x;
+    const ty   = terrainAt(tx) - TANK_H * 0.5;
+    const dist = Math.hypot(x - tx, y - ty);
+    if (dist < EXPL_R * 1.65) {
+      const dmg  = Math.round((1 - dist / (EXPL_R * 1.65)) * 68);
+      tank.hp    = Math.max(0, tank.hp - dmg);
+    }
+  }
+  updateHealthUI();
+
+  setTimeout(() => {
+    processing = false;
+    const dead = tanks.filter(t => t.hp <= 0);
+    if (dead.length > 0) {
+      showGameOver(tanks.find(t => t.hp > 0));
+    } else {
+      advanceTurn();
+    }
+  }, 1700);
+}
+
+// ── Turns ─────────────────────────────────────────────
+function schedNextTurn() {
+  processing = true;
+  setTimeout(() => { processing = false; advanceTurn(); }, 500);
+}
+
+function advanceTurn() {
+  currentPlayer = 1 - currentPlayer;
+  wind = Math.round((Math.random() - 0.5) * 26 * 10) / 10;
+  updateTurnUI();
+  if (gameMode === 'pvc' && currentPlayer === 1) setTimeout(doAI, 950);
+}
+
+function updateTurnUI() {
+  const t = tanks[currentPlayer];
+  document.getElementById('turnText').textContent = t.name.toUpperCase() + "'S TURN";
+  document.getElementById('turnText').style.color = t.color;
+  document.getElementById('windText').textContent =
+    'Wind: ' + (wind === 0 ? '—' : wind > 0 ? '→' : '←') +
+    ' ' + Math.abs(wind).toFixed(1) + ' mph';
+
+  document.getElementById('angleSlider').value    = t.angle;
+  document.getElementById('powerSlider').value    = t.power;
+  document.getElementById('angleVal').textContent = t.angle + '°';
+  document.getElementById('powerVal').textContent = t.power + '%';
+
+  const isHuman = gameMode === 'pvp' || currentPlayer === 0;
+  document.getElementById('fireBtn').disabled = !isHuman;
+}
+
+function updateHealthUI() {
+  for (let i = 0; i < 2; i++) {
+    const pct = Math.max(0, tanks[i].hp / tanks[i].maxHp * 100);
+    document.getElementById('hp' + (i + 1) + 'fill').style.width    = pct + '%';
+    document.getElementById('hp' + (i + 1) + 'txt').textContent = tanks[i].hp + ' HP';
+  }
+}
+
+// ── Controls ──────────────────────────────────────────
+document.getElementById('angleSlider').addEventListener('input', function () {
+  tanks[currentPlayer].angle = +this.value;
+  document.getElementById('angleVal').textContent = this.value + '°';
+});
+document.getElementById('powerSlider').addEventListener('input', function () {
+  tanks[currentPlayer].power = +this.value;
+  document.getElementById('powerVal').textContent = this.value + '%';
+});
+
+document.getElementById('fireBtn').addEventListener('click', () => {
+  initAudio();
+  launchShot();
+});
+
+function launchShot() {
+  if (projectile || processing) return;
+  const tank = tanks[currentPlayer];
+  const rad  = tank.angle * Math.PI / 180;
+  const spd  = tank.power * 0.17;
+  const sx   = tank.x + Math.cos(rad) * BARREL_LEN;
+  const sy   = terrainAt(tank.x) - TANK_H - 1 - Math.sin(rad) * BARREL_LEN;
+  projectile = {
+    x: sx, y: sy,
+    vx: Math.cos(rad) * spd,
+    vy: -Math.sin(rad) * spd,
+    trail: [], age: 0
+  };
+  document.getElementById('fireBtn').disabled = true;
+  playSound('shoot');
+}
+
+// ── AI ────────────────────────────────────────────────
+function doAI() {
+  if (!gameActive) return;
+  const ai  = tanks[1];
+  const tgt = tanks[0];
+  if (ai.hp <= 0 || tgt.hp <= 0) return;
+
+  let bestAngle = 130, bestPower = 50, bestDist = Infinity;
+
+  for (let a = 92; a <= 178; a += 2) {
+    for (let p = 15; p <= 95; p += 5) {
+      const land = simShot(ai.x, terrainAt(ai.x) - TANK_H - 1, a, p);
+      const d    = Math.abs(land.x - tgt.x);
+      if (d < bestDist) { bestDist = d; bestAngle = a; bestPower = p; }
+    }
+  }
+
+  // Add human-like noise
+  bestAngle = Math.round(bestAngle + (Math.random() - 0.5) * 20);
+  bestPower = Math.round(bestPower + (Math.random() - 0.5) * 14);
+  bestAngle = Math.max(92, Math.min(178, bestAngle));
+  bestPower = Math.max(8,  Math.min(96,  bestPower));
+
+  ai.angle = bestAngle; ai.power = bestPower;
+  document.getElementById('angleSlider').value    = ai.angle;
+  document.getElementById('powerSlider').value    = ai.power;
+  document.getElementById('angleVal').textContent = ai.angle + '°';
+  document.getElementById('powerVal').textContent = ai.power + '%';
+
+  setTimeout(launchShot, 650);
+}
+
+function simShot(sx, sy, angleDeg, pw) {
+  const rad = angleDeg * Math.PI / 180;
+  const spd = pw * 0.17;
+  let x = sx, y = sy, vx = Math.cos(rad) * spd, vy = -Math.sin(rad) * spd;
+  for (let i = 0; i < 900; i++) {
+    vx += wind * 0.008; vy += GRAVITY; x += vx; y += vy;
+    if (x < 0 || x >= canvas.width || y > canvas.height) return { x, y };
+    if (y >= terrainAt(x | 0)) return { x, y };
+  }
+  return { x, y };
+}
+
+// ── Game Over / Menu ──────────────────────────────────
+function showGameOver(winner) {
+  gameActive = false;
+  const el    = document.getElementById('goOverlay');
+  const title = document.getElementById('goTitle');
+  el.classList.remove('hidden');
+  if (winner) {
+    title.textContent = winner.name + ' Wins!';
+    title.style.color = winner.color;
+  } else {
+    title.textContent = "It's a Draw!";
+    title.style.color = '#aabbcc';
+  }
+}
+
+function restartGame() {
+  document.getElementById('goOverlay').classList.add('hidden');
+  startGame(gameMode);
+}
+function toMenu() {
+  document.getElementById('goOverlay').classList.add('hidden');
+  document.getElementById('menuOverlay').classList.remove('hidden');
+  gameActive = false;
+}
+
+// ── Main Loop ─────────────────────────────────────────
+function loop() {
+  if (!gameActive) { loopId = null; return; }
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawBackground();
+  drawTerrain();
+  updateDrawParticles();
+  drawPreview();
+  for (let i = 0; i < tanks.length; i++) drawTank(tanks[i], i);
+
+  if (projectile) {
+    stepProjectile();
+    drawProjectile();
+  }
+
+  loopId = requestAnimationFrame(loop);
+}
+
+// ── Start ─────────────────────────────────────────────
+function startGame(mode) {
+  if (loopId) { cancelAnimationFrame(loopId); loopId = null; }
+
+  gameMode      = mode;
+  gameActive    = true;
+  processing    = false;
+  currentPlayer = 0;
+  projectile    = null;
+  particles     = [];
+  shockwaves    = [];
+  wind          = Math.round((Math.random() - 0.5) * 26 * 10) / 10;
+
+  document.getElementById('menuOverlay').classList.add('hidden');
+  document.getElementById('goOverlay').classList.add('hidden');
+
+  tanks = [
+    { x: 0, hp: MAX_HP, maxHp: MAX_HP, color: '#e94560', name: 'Player 1', angle: 45,  power: 50 },
+    { x: 0, hp: MAX_HP, maxHp: MAX_HP, color: '#4ecdc4', name: mode === 'pvc' ? 'CPU' : 'Player 2', angle: 135, power: 50 },
+  ];
+
+  document.getElementById('p1name').textContent = 'Player 1';
+  document.getElementById('p2name').textContent = mode === 'pvc' ? 'CPU' : 'Player 2';
+  document.getElementById('p2name').style.color = '#4ecdc4';
+
+  resizeCanvas();
+  generateTerrain();
+  placeTanks();
+  updateHealthUI();
+  updateTurnUI();
+
+  loopId = requestAnimationFrame(loop);
+}
+
+function placeTanks() {
+  tanks[0].x = Math.round(canvas.width * 0.14);
+  tanks[1].x = Math.round(canvas.width * 0.86);
+}
+</script>
+</body>
+</html>
