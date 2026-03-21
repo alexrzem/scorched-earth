@@ -328,10 +328,12 @@ const ctx    = canvas.getContext('2d');
 let gameMode      = 'pvp';
 let terrain       = [];
 let tanks         = [];
-let projectile    = null;
-let particles     = [];
-let shockwaves    = [];
-let currentPlayer = 0;
+let projectile      = null;
+let particles       = [];
+let shockwaves      = [];
+let deathExplosions = [];  // tank death animations
+let screenFlash     = 0;   // 0-1 flash intensity
+let currentPlayer   = 0;
 let wind          = 0;
 let gameActive    = false;
 let processing    = false;   // true while explosion is resolving
@@ -669,6 +671,62 @@ function spawnExplosion(x, y) {
   shockwaves.push({ x, y, r: 4, maxR: EXPL_R * 1.9, life: 1.0 });
 }
 
+function spawnDeathExplosion(x, y, color) {
+  screenFlash = 0.85;
+  // Three staggered bursts
+  const burst = (ox, oy, delay, count, hueBase) => {
+    setTimeout(() => {
+      if (!gameActive && deathExplosions.length === 0) return;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = Math.random() * 11 + 1.5;
+        const fire = i < count * 0.6;
+        deathExplosions.push({
+          x: x + ox, y: y + oy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - (fire ? 6 : 1.5),
+          life: 1,
+          decay: Math.random() * 0.022 + (fire ? 0.018 : 0.008),
+          size: Math.random() * (fire ? 9 : 14) + 3,
+          hue: hueBase + Math.random() * 50,
+          sat: fire ? 100 : 20,
+          lum: fire ? 62 : 38,
+        });
+      }
+      shockwaves.push({ x: x + ox, y: y + oy, r: 6, maxR: EXPL_R * 3.2, life: 1.0 });
+      playSound('boom');
+      if (delay === 0) screenFlash = 0.85;
+    }, delay);
+  };
+  burst(0,    0,    0,   90, 10);
+  burst(-18, -10,  220,  60, 25);
+  burst( 22,  -6,  440,  70,  5);
+}
+
+function playDeathSound() {
+  if (!audioCtx) return;
+  try {
+    // Deep resonant boom for death
+    const now = audioCtx.currentTime;
+    const sr  = audioCtx.sampleRate;
+    const dur = 1.2;
+    const buf = audioCtx.createBuffer(1, sr * dur, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++)
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.1);
+    const src    = audioCtx.createBufferSource();
+    const gain   = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 180;
+    src.buffer = buf;
+    src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(1.8, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.start(now);
+  } catch (_) {}
+}
+
 function updateDrawParticles() {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -692,6 +750,27 @@ function updateDrawParticles() {
     ctx.strokeStyle = `rgba(255,150,40,${s.life * 0.55})`;
     ctx.lineWidth   = 3.5 * s.life;
     ctx.stroke();
+  }
+
+  // Death explosion particles (larger, longer-lived)
+  for (let i = deathExplosions.length - 1; i >= 0; i--) {
+    const p = deathExplosions[i];
+    p.x  += p.vx; p.y += p.vy;
+    p.vy += 0.18;
+    p.vx *= 0.975;
+    p.life -= p.decay;
+    if (p.life <= 0) { deathExplosions.splice(i, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.hue},${p.sat}%,${p.lum}%,${p.life})`;
+    ctx.fill();
+  }
+
+  // Screen flash
+  if (screenFlash > 0.01) {
+    ctx.fillStyle = `rgba(255,200,80,${screenFlash * 0.45})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    screenFlash *= 0.82;
   }
 }
 
@@ -742,6 +821,7 @@ function onImpact(x, y) {
   digCrater(x, y, EXPL_R);
   playSound('boom');
 
+  const wasAlive = tanks.map(t => t.hp > 0);
   for (const tank of tanks) {
     if (tank.hp <= 0) continue;
     const tx   = tank.x;
@@ -754,6 +834,17 @@ function onImpact(x, y) {
   }
   updateHealthUI();
 
+  // Trigger death explosion for any tank that just died
+  let anyDied = false;
+  for (let i = 0; i < tanks.length; i++) {
+    if (wasAlive[i] && tanks[i].hp <= 0) {
+      anyDied = true;
+      spawnDeathExplosion(tanks[i].x, terrainAt(tanks[i].x) - TANK_H, tanks[i].color);
+      playDeathSound();
+    }
+  }
+
+  const endDelay = anyDied ? 3200 : 1700;
   setTimeout(() => {
     processing = false;
     const dead = tanks.filter(t => t.hp <= 0);
@@ -762,7 +853,7 @@ function onImpact(x, y) {
     } else {
       advanceTurn();
     }
-  }, 1700);
+  }, endDelay);
 }
 
 // ── Turns ─────────────────────────────────────────────
@@ -931,9 +1022,11 @@ function startGame(mode) {
   gameActive    = true;
   processing    = false;
   currentPlayer = 0;
-  projectile    = null;
-  particles     = [];
-  shockwaves    = [];
+  projectile      = null;
+  particles       = [];
+  shockwaves      = [];
+  deathExplosions = [];
+  screenFlash     = 0;
   wind          = Math.round((Math.random() - 0.5) * 26 * 10) / 10;
 
   document.getElementById('menuOverlay').classList.add('hidden');
