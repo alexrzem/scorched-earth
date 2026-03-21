@@ -32,8 +32,8 @@
     #controls {
       background: #080f1e;
       border-top: 2px solid #152340;
-      padding: 5px 10px;
-      padding-bottom: max(5px, env(safe-area-inset-bottom));
+      padding: 3px 10px;
+      padding-bottom: max(3px, env(safe-area-inset-bottom));
       flex-shrink: 0;
     }
 
@@ -41,50 +41,50 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 3px;
+      margin-bottom: 1px;
     }
 
     .player-info {
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      min-width: 88px;
+      gap: 1px;
+      min-width: 80px;
     }
     .player-info.p2 { align-items: flex-end; }
 
-    .p-name { font-size: 11px; font-weight: bold; }
+    .p-name { font-size: 10px; font-weight: bold; }
 
     .hp-wrap {
-      width: 88px;
-      height: 9px;
+      width: 80px;
+      height: 6px;
       background: #1a1a1a;
-      border-radius: 4px;
+      border-radius: 3px;
       overflow: hidden;
       border: 1px solid #2a2a2a;
     }
     .hp-fill {
       height: 100%;
-      border-radius: 4px;
+      border-radius: 3px;
       transition: width 0.35s ease;
     }
-    .hp-text { font-size: 10px; color: #666; }
+    .hp-text { font-size: 9px; color: #666; }
 
     .turn-info {
       text-align: center;
-      line-height: 1.3;
+      line-height: 1.2;
     }
     #turnText {
-      font-size: 13px;
+      font-size: 11px;
       font-weight: bold;
       letter-spacing: 0.5px;
     }
-    #windText { font-size: 11px; color: #778899; }
+    #windText { font-size: 10px; color: #778899; }
 
     /* ── Sliders ─────────────────────────────────────── */
     .ctrl-bottom {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .sl-wrap { flex: 1; }
@@ -92,43 +92,43 @@
     .sl-head {
       display: flex;
       justify-content: space-between;
-      font-size: 10px;
+      font-size: 9px;
       color: #667788;
-      margin-bottom: 1px;
+      margin-bottom: 0px;
     }
-    .sl-val { color: #eee; font-weight: bold; font-size: 11px; }
+    .sl-val { color: #eee; font-weight: bold; font-size: 10px; }
 
     input[type=range] {
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 44px;
+      height: 36px;
       background: transparent;
       cursor: pointer;
       touch-action: manipulation;
     }
     input[type=range]::-webkit-slider-runnable-track {
-      height: 5px;
+      height: 4px;
       background: #152340;
       border-radius: 3px;
     }
     input[type=range]::-webkit-slider-thumb {
       -webkit-appearance: none;
-      width: 34px;
-      height: 34px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #ff7b8a, #c62040);
-      margin-top: -15px;
+      margin-top: -12px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.6), 0 0 0 2px rgba(233,69,96,0.3);
     }
     input[type=range]::-moz-range-track {
-      height: 5px;
+      height: 4px;
       background: #152340;
       border-radius: 3px;
     }
     input[type=range]::-moz-range-thumb {
-      width: 34px;
-      height: 34px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #ff7b8a, #c62040);
       border: none;
@@ -144,13 +144,13 @@
 
     /* ── Fire Button ─────────────────────────────────── */
     #fireBtn {
-      width: 68px;
-      height: 68px;
+      width: 54px;
+      height: 54px;
       border-radius: 50%;
       background: radial-gradient(circle at 38% 35%, #ff8090, #bf2040);
       border: 3px solid rgba(255,255,255,0.25);
       color: #fff;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: bold;
       letter-spacing: 0.5px;
       cursor: pointer;
