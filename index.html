@@ -864,7 +864,7 @@ function schedNextTurn() {
 
 function advanceTurn() {
   currentPlayer = 1 - currentPlayer;
-  wind = Math.round((Math.random() - 0.5) * 26 * 10) / 10;
+  wind = Math.round((Math.random() - 0.5) * 10 * 10) / 10;
   updateTurnUI();
   if (gameMode === 'pvc' && currentPlayer === 1) setTimeout(doAI, 950);
 }
@@ -1027,7 +1027,7 @@ function startGame(mode) {
   shockwaves      = [];
   deathExplosions = [];
   screenFlash     = 0;
-  wind          = Math.round((Math.random() - 0.5) * 26 * 10) / 10;
+  wind          = Math.round((Math.random() - 0.5) * 10 * 10) / 10;
 
   document.getElementById('menuOverlay').classList.add('hidden');
   document.getElementById('goOverlay').classList.add('hidden');
