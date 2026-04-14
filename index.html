@@ -274,7 +274,7 @@
     </div>
     <div class="turn-info">
       <div id="turnText" style="color:#e94560">PLAYER 1'S TURN</div>
-      <div id="windText">Wind: — 0.0 mph</div>
+      <div id="windText">Wind: — 0.0 kph</div>
     </div>
     <div class="player-info p2">
       <div class="p-name" id="p2name" style="color:#4ecdc4">Player 2</div>
@@ -875,7 +875,7 @@ function updateTurnUI() {
   document.getElementById('turnText').style.color = t.color;
   document.getElementById('windText').textContent =
     'Wind: ' + (wind === 0 ? '—' : wind > 0 ? '→' : '←') +
-    ' ' + Math.abs(wind).toFixed(1) + ' mph';
+    ' ' + Math.abs(wind).toFixed(1) + ' kph';
 
   document.getElementById('angleSlider').value    = t.angle;
   document.getElementById('powerSlider').value    = t.power;
